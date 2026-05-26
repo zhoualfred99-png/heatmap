@@ -1,0 +1,197 @@
+
+<style>
+  .hm-wrap { padding: 1.5rem 0; font-family: var(--font-sans); }
+  .hm-title { font-size: 15px; font-weight: 500; color: var(--color-text-primary); margin-bottom: 4px; }
+  .hm-sub { font-size: 13px; color: var(--color-text-secondary); margin-bottom: 1.25rem; }
+  .cal-grid { display: grid; grid-template-columns: 28px repeat(5, 1fr) 1fr 1fr; gap: 4px; align-items: center; }
+  .day-label { font-size: 11px; color: var(--color-text-tertiary); text-align: center; padding: 2px 0; }
+  .week-label { font-size: 11px; color: var(--color-text-tertiary); text-align: right; padding-right: 6px; }
+  .cell { border-radius: 6px; aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; cursor: default; transition: transform 0.1s; }
+  .cell:hover { transform: scale(1.08); z-index: 10; }
+  .cell-empty { background: transparent; }
+  .cell-date { font-size: 11px; font-weight: 500; line-height: 1; }
+  .cell-hours { font-size: 10px; line-height: 1.2; margin-top: 2px; }
+  .cell-rest { outline: 1.5px dashed; outline-offset: -2px; }
+  .legend { display: flex; gap: 16px; margin-top: 1rem; flex-wrap: wrap; align-items: center; }
+  .legend-item { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--color-text-secondary); }
+  .legend-sq { width: 12px; height: 12px; border-radius: 3px; }
+  .legend-sq-dashed { width: 12px; height: 12px; border-radius: 3px; outline: 1.5px dashed #888; outline-offset: -2px; background: #d3d1c7; }
+  .tooltip { position: fixed; background: var(--color-background-primary); border: 0.5px solid var(--color-border-secondary); border-radius: 8px; padding: 8px 12px; font-size: 12px; color: var(--color-text-primary); pointer-events: none; z-index: 999; display: none; box-shadow: 0 2px 8px rgba(0,0,0,0.12); max-width: 180px; }
+  .stats-row { display: flex; gap: 12px; margin-bottom: 1.25rem; flex-wrap: wrap; }
+  .stat-card { background: var(--color-background-secondary); border-radius: var(--border-radius-md); padding: 10px 16px; flex: 1; min-width: 90px; }
+  .stat-label { font-size: 11px; color: var(--color-text-secondary); margin-bottom: 2px; }
+  .stat-val { font-size: 20px; font-weight: 500; color: var(--color-text-primary); }
+  .stat-unit { font-size: 12px; color: var(--color-text-secondary); }
+</style>
+
+<div class="hm-wrap">
+  <h2 class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)">总裁五月份工时热力图，展示每日工作时长及密度分布</h2>
+  <div class="hm-title">总裁工时热力图 · 2025年5月</div>
+  <div class="hm-sub">颜色越深表示工时越高，虚线边框为休息日出勤</div>
+
+  <div class="stats-row" id="statsRow"></div>
+  <div class="cal-grid" id="calGrid"></div>
+
+  <div class="legend">
+    <div class="legend-item"><div class="legend-sq" style="background:#f1efe8"></div><span>未记录</span></div>
+    <div class="legend-item"><div class="legend-sq" style="background:#c0dd97"></div><span>低 ≤4h</span></div>
+    <div class="legend-item"><div class="legend-sq" style="background:#639922"></div><span>中 4–6h</span></div>
+    <div class="legend-item"><div class="legend-sq" style="background:#ba7517"></div><span>高 6–8h</span></div>
+    <div class="legend-item"><div class="legend-sq" style="background:#a32d2d"></div><span>极高 ≥8h</span></div>
+    <div class="legend-item"><div class="legend-sq-dashed"></div><span>休息日</span></div>
+  </div>
+</div>
+
+<div class="tooltip" id="tt"></div>
+
+<script>
+const data = [
+  {d:1,  dow:5, h:4.0,  note:'',               rest:false},
+  {d:6,  dow:3, h:8.5,  note:'',               rest:false},
+  {d:7,  dow:4, h:6.3,  note:'',               rest:false},
+  {d:8,  dow:5, h:11.5, note:'MD培训',          rest:false},
+  {d:9,  dow:6, h:10.0, note:'',               rest:true},
+  {d:10, dow:0, h:8.5,  note:'招股书',          rest:true},
+  {d:11, dow:1, h:6.0,  note:'',               rest:false},
+  {d:12, dow:2, h:7.0,  note:'',               rest:false},
+  {d:13, dow:3, h:7.3,  note:'',               rest:false},
+  {d:14, dow:4, h:5.2,  note:'',               rest:false},
+  {d:15, dow:5, h:3.8,  note:'',               rest:false},
+  {d:18, dow:1, h:4.5,  note:'',               rest:false},
+  {d:19, dow:2, h:4.0,  note:'',               rest:false},
+  {d:20, dow:3, h:5.3,  note:'',               rest:false},
+  {d:21, dow:4, h:8.0,  note:'',               rest:false},
+  {d:22, dow:5, h:5.5,  note:'',               rest:false},
+  {d:23, dow:6, h:7.5,  note:'',               rest:true},
+  {d:24, dow:0, h:1.0,  note:'',               rest:true},
+  {d:25, dow:1, h:7.5,  note:'',               rest:false},
+  {d:26, dow:2, h:3.5,  note:'',               rest:false},
+  {d:27, dow:3, h:7.5,  note:'',               rest:false},
+  {d:28, dow:4, h:9.0,  note:'',               rest:false},
+  {d:29, dow:5, h:9.5,  note:'MD会',            rest:false},
+  {d:30, dow:6, h:2.5,  note:'',               rest:true},
+];
+
+const dowCN = ['日','一','二','三','四','五','六'];
+
+function getColor(h) {
+  if (h <= 0)  return '#f1efe8';
+  if (h <= 4)  return '#c0dd97';
+  if (h <= 6)  return '#639922';
+  if (h <= 8)  return '#ba7517';
+  return '#a32d2d';
+}
+function getTextColor(h) {
+  if (h <= 0)  return '#888780';
+  if (h <= 4)  return '#3b6d11';
+  if (h <= 6)  return '#fffffd';
+  if (h <= 8)  return '#fffffd';
+  return '#fffffd';
+}
+function getOutlineColor(h) {
+  if (h <= 4)  return '#97c459';
+  if (h <= 6)  return '#3b6d11';
+  if (h <= 8)  return '#854f0b';
+  return '#791f1f';
+}
+
+const byDate = {};
+data.forEach(r => byDate[r.d] = r);
+
+const totalH = data.reduce((s,r)=>s+r.h,0);
+const workDays = data.filter(r=>!r.rest).length;
+const restDays = data.filter(r=>r.rest).length;
+const maxDay = data.reduce((a,b)=>b.h>a.h?b:a);
+const extremeDays = data.filter(r=>r.h>=8).length;
+
+const statsEl = document.getElementById('statsRow');
+const stats = [
+  {label:'总工时', val: totalH.toFixed(1), unit:'h'},
+  {label:'工作日出勤', val: workDays, unit:'天'},
+  {label:'休息日出勤', val: restDays, unit:'天'},
+  {label:'单日峰值', val: maxDay.h.toFixed(1), unit:'h ('+maxDay.d+'日)'},
+  {label:'极高密度天数(≥8h)', val: extremeDays, unit:'天'},
+];
+stats.forEach(s => {
+  const c = document.createElement('div');
+  c.className = 'stat-card';
+  c.innerHTML = `<div class="stat-label">${s.label}</div><div class="stat-val">${s.val}<span class="stat-unit"> ${s.unit}</span></div>`;
+  statsEl.appendChild(c);
+});
+
+const grid = document.getElementById('calGrid');
+
+['', '一','二','三','四','五','六','日'].forEach(l => {
+  const d = document.createElement('div');
+  d.className = l ? 'day-label' : 'week-label';
+  d.textContent = l;
+  grid.appendChild(d);
+});
+
+const weeks = [
+  {label:'第1周', days:[null,null,null,null,1,2,3]},
+  {label:'第2周', days:[4,5,6,7,8,9,10]},
+  {label:'第3周', days:[11,12,13,14,15,16,17]},
+  {label:'第4周', days:[18,19,20,21,22,23,24]},
+  {label:'第5周', days:[25,26,27,28,29,30,31]},
+];
+
+const tt = document.getElementById('tt');
+
+weeks.forEach(w => {
+  const wl = document.createElement('div');
+  wl.className = 'week-label';
+  wl.textContent = w.label;
+  grid.appendChild(wl);
+
+  w.days.forEach(day => {
+    const cell = document.createElement('div');
+    if (!day || day > 31) {
+      cell.className = 'cell cell-empty';
+    } else {
+      const rec = byDate[day];
+      const h = rec ? rec.h : 0;
+      const bg = getColor(h);
+      const tc = getTextColor(h);
+      const oc = getOutlineColor(h);
+      cell.className = 'cell' + (rec && rec.rest ? ' cell-rest' : '');
+      cell.style.background = bg;
+      cell.style.color = tc;
+      if (rec && rec.rest) {
+        cell.style.outlineColor = oc;
+      }
+      const dateSpan = document.createElement('div');
+      dateSpan.className = 'cell-date';
+      dateSpan.textContent = day;
+      cell.appendChild(dateSpan);
+      if (rec) {
+        const hSpan = document.createElement('div');
+        hSpan.className = 'cell-hours';
+        hSpan.textContent = rec.h.toFixed(1) + 'h';
+        cell.appendChild(hSpan);
+        const dow = rec.dow;
+        const dowStr = dowCN[dow];
+        cell.addEventListener('mouseenter', e => {
+          let html = `<b>5月${day}日（周${dowStr}）</b><br>工时：${rec.h.toFixed(1)}h`;
+          if (rec.rest) html += '<br><span style="color:#ba7517">⚑ 休息日出勤</span>';
+          if (rec.note) html += `<br><span style="color:#639922">◆ ${rec.note}</span>`;
+          if (rec.h >= 8) html += '<br><span style="color:#a32d2d">▲ 极高密度</span>';
+          else if (rec.h >= 6) html += '<br><span style="color:#ba7517">△ 高密度</span>';
+          tt.innerHTML = html;
+          tt.style.display = 'block';
+        });
+        cell.addEventListener('mousemove', e => {
+          tt.style.left = (e.clientX + 14) + 'px';
+          tt.style.top = (e.clientY - 10) + 'px';
+        });
+        cell.addEventListener('mouseleave', () => { tt.style.display = 'none'; });
+      } else {
+        cell.style.color = '#b4b2a9';
+        const dateSpan2 = cell.querySelector('.cell-date');
+        if (dateSpan2) dateSpan2.style.opacity = '0.45';
+      }
+    }
+    grid.appendChild(cell);
+  });
+});
+</script>
